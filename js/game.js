@@ -137,33 +137,68 @@ function initPartner() {
   $('#btn-partner-go').onclick = startGame;
 }
 
-/* ---------- 抽題（指標保證機制：每個學習表現至少 1 題 + 3 組閱讀與拖拉模組） ---------- */
+/* ---------- 抽題（指標保證機制：每個學習表現至少 1 題 + 拖拉題每指標上限 + 同局考點不重複） ---------- */
+const DRAG_CAP_PER_IND = 2;            // 每個指標最多抽幾題拖拉題（避免四字語詞拖拉題擠滿第一關）
+const IS4 = s => typeof s === 'string' && /^[\u4e00-\u9fff]{4}$/.test(s);
+let IDIOMS = null;
+function idiomList() {                  // 由題庫自動蒐集四字成語，作為「考點」比對字典
+  if (IDIOMS) return IDIOMS;
+  const s = new Set();
+  BANK_MC.forEach(q => { if (q.ind === '四字語詞') q.opts.forEach(o => IS4(o) && s.add(o)); });
+  BANK_DRAG.forEach(q => {
+    if (q.ind !== '四字語詞') return;
+    (q.pairs || []).flat().forEach(o => IS4(o) && s.add(o));
+    if (q.type === 'cat') q.items.forEach(([o]) => IS4(o) && s.add(o));
+    if (q.type === 'order' && q.items.every(x => x.length === 1)) s.add(q.items.join(''));
+  });
+  return (IDIOMS = [...s]);
+}
+function keysOf(q) {                    // 題目的「考點」：答案端出現的四字成語
+  let t = '';
+  if (q.type === 'mc') t = q.q + q.opts[q.ans];
+  else if (q.type === 'fill') { let k = 0; t = q.text.replace(/\{\}/g, () => q.answers[k++] || ''); }
+  else if (q.type === 'match') t = q.pairs.flat().join('|');
+  else if (q.type === 'cat') t = q.items.map(i => i[0]).join('|');
+  else if (q.type === 'order') t = q.items.join('');
+  return idiomList().filter(w => t.includes(w));
+}
 function buildQuiz(n) {
   const all = [...BANK_MC.map(q => ({ ...q })), ...BANK_DRAG.map(q => ({ ...q }))];
+  all.forEach(q => { q._keys = keysOf(q); });
   const inds = [...new Set(all.map(q => q.ind))];
-  const chosen = new Set();
-  // 1) 每個學習表現指標至少 1 題（優先交替抽拖拉題與選擇題，確保題型多元）
+  const chosen = new Set(), used = new Set();
+  const isDrag = q => q.type !== 'mc';
+  const free = q => q._keys.every(k => !used.has(k));
+  const add = q => { chosen.add(q); q._keys.forEach(k => used.add(k)); };
+  const dragCnt = ind => [...chosen].filter(x => isDrag(x) && (ind == null || x.ind === ind)).length;
+  const pickFree = arr => { const f = arr.filter(q => !chosen.has(q) && free(q)); return pick(f.length ? f : arr); };
+  // 1) 每個學習表現指標至少 1 題（交替優先抽拖拉題與選擇題，確保題型多元）
   shuffle(inds).forEach((ind, k) => {
     const pool = all.filter(q => q.ind === ind);
-    const drags = pool.filter(q => q.type !== 'mc');
-    chosen.add(k % 2 === 0 && drags.length ? pick(drags) : pick(pool));
+    const drags = pool.filter(isDrag);
+    add(pickFree(k % 2 === 0 && drags.length ? drags : pool));
   });
-  // 2) 拖拉題約占 30%（涵蓋配對、填空、分類、句子與成語重組）
+  // 2) 拖拉題約占 30%，每個指標最多 DRAG_CAP_PER_IND 題，且考點不與已選題目重複
   const dragTarget = Math.round(n * 0.3);
-  for (const q of shuffle(all.filter(q => q.type !== 'mc'))) {
-    if ([...chosen].filter(x => x.type !== 'mc').length >= dragTarget) break;
-    chosen.add(q);
+  for (const q of shuffle(all.filter(isDrag))) {
+    if (dragCnt() >= dragTarget) break;
+    if (chosen.has(q) || dragCnt(q.ind) >= DRAG_CAP_PER_IND || !free(q)) continue;
+    add(q);
   }
-  // 3) 其餘以選擇題補足（各指標輪流抽，避免單一指標題數過多）
+  // 3) 其餘以選擇題補足（各指標輪流抽，優先選考點未出現過的題目；不足時才放寬）
   const mcBy = {};
   shuffle(all.filter(q => q.type === 'mc' && !chosen.has(q))).forEach(q => (mcBy[q.ind] = mcBy[q.ind] || []).push(q));
-  let keys = shuffle(Object.keys(mcBy));
-  while (chosen.size < n && keys.length) {
-    keys = keys.filter(k => mcBy[k].length);
-    for (const k of keys) {
+  let strict = true;
+  while (chosen.size < n) {
+    let added = 0;
+    for (const k of shuffle(Object.keys(mcBy))) {
       if (chosen.size >= n) break;
-      chosen.add(mcBy[k].pop());
+      const list = mcBy[k]; if (!list.length) continue;
+      const i = strict ? list.findIndex(free) : 0;
+      if (i < 0) continue;
+      add(list.splice(i, 1)[0]); added++;
     }
+    if (!added) { if (strict) strict = false; else break; }
   }
   // 4) 依四個關卡分組，同一篇閱讀短文的題目排在一起
   const stageOf = q => {

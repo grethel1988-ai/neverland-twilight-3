@@ -13,6 +13,15 @@
   3. 第三關：骷髏礁石窟的尾隨者（`coastal_scene_in_neverland`｜`5-Ⅲ-4`、`5-Ⅲ-5`、`5-Ⅲ-6`）
   4. 第四關：快樂羅傑號的終極對決（`captain_hook_s_cabin`｜`5-Ⅲ-8`、`5-Ⅲ-11`）
 
+## 上次做到哪（2026-12-04）
+- 依 `D:\國小國語文能力指標總匯\高年級_國語文與成語題庫總匯.md` 全面更新題庫，題目改寫為永無島角色與場景風格
+- 題庫品質檢查與修正：字音分類、部首說法（辨辯辦皆屬辛部）、「鍥而不舍」干擾字、排序題答案不唯一、第一關出現後段劇情、時代感（拍照打卡）、答案外洩等
+- 刪除考點重複／品質不佳題目 22 題：題庫由 202 題精簡為 **180 題**（選擇 146、拖拉 34）；`5-Ⅲ-11` 目前只有選擇題、沒有拖拉題
+- `game.js` 抽題邏輯改寫：每指標拖拉題上限 2 題（`DRAG_CAP_PER_IND`）、同局四字成語考點不重複（`keysOf()` 自動由題庫蒐集成語字典）
+- 模擬抽題（25／40／50 題各 2000 局）：無缺指標、無同局重複考點
+- 版本號：`bank_mc.js`／`bank_drag.js` 為 `?v=13`，`game.js` 為 `?v=12`，`style.css` 為 `?v=10`
+- 本次變更已 commit，**尚未 push**（使用者要求暫不推送）
+
 ## 上次做到哪（2026-11-01）
 - 完成第三部網站建置：`index.html`、`css/style.css`、`js/game.js`、`js/bank_mc.js`（154題）、`js/bank_drag.js`（35題）、`assets/img/*.webp`
 - 實作拖拉題答案框依字數動態計算寬度（`charEm()` → `--w`），並在放入卡片後透過 `.drop:has(.chip)` 自動貼合包覆
@@ -26,6 +35,8 @@
   - **GitHub Pages**：`https://grethel1988-ai.github.io/neverland-twilight-3/`
 
 ## 下一步
+- 在瀏覽器實際試玩新版題庫（上次自動試玩只玩到第 3 題就被中斷），確認無誤後 `git push` 部署到 GitHub Pages
+- 視需要為 `5-Ⅲ-11` 補新的多元文本閱讀篇章或拖拉題
 - 若需清理 GitHub 帳號下兩個封存備份庫（`neverland-twilight-3-bak-170017`、`neverland-twilight-3-archive`），可執行 `gh auth refresh -h github.com -s delete_repo` 授權後刪除，或於 GitHub 網頁 Settings 刪除
 - 課堂實際施測與收集學生回饋
 
@@ -36,3 +47,7 @@
 - 為 `.chip` 設定 `display: inline-flex` 時，會覆蓋瀏覽器預設 `[hidden] { display: none; }` 導致 `#ghost.chip[hidden]` 殘影無法隱藏，必須在全域 CSS 宣告 `[hidden] { display: none !important; }` 並搭配行內 `style="display:none"`
 - 手機版 `.quiz-body` 為 `flex-direction: column` 時，`.qcard` 必須設定 `min-height: 0; overflow-y: auto;`，且選擇題需以 `.q-actions:has(#btn-check[hidden]) { display: none; }` 收合底部空白，避免選項溢出至 `.quiz-vn` 後方
 - 以 Headless Chrome + CDP 自動擷取遊戲對話畫面時，需先清除 `typeText` 的 `setInterval` 計時器再填入完整台詞，避免逐字打字機計時器覆寫文字造成截圖台詞被截斷
+- 拖拉排序題（`order`）採「順序完全一致」判分：同等地位的項目（如同時進行的措施、可對調的正反論據）必須合併成一張卡，否則學生排對也會被判錯
+- 四字語詞題被歸在第一關（印第安部落），改寫情境時不可寫到後段劇情（快樂羅傑號決戰、夕陽沉沒、解開影子鎖鏈）
+- 拖拉題與選擇題若共用同一篇文本，卡片內容容易直接洩漏選擇題答案，新增題目時要交叉檢查
+- PowerShell 內用 `python -c` 夾帶含引號的程式容易出現跳脫錯誤，改寫成 scratch `.py` 檔再執行較穩定
